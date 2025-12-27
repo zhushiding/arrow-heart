@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Arrow</title>
+  <style>
+    :root{
+      --dur: 3.9s;
+      --ease: cubic-bezier(.2,.9,.2,1);
+
+      --p1:#ff6fb6;
+      --p2:#ffd36e;
+      --p3:#7ee7ff;
+      --p4:#a78bff;
+
+      --card: rgba(255,255,255,.62);
+      --card2: rgba(255,255,255,.38);
+      --border: rgba(255,255,255,.70);
+      --shadow: rgba(255,120,190,.18);
+
+      /* 3D tilt + shine */
+      --rx: 0deg;
+      --ry: 0deg;
+      --mx: 50%;
+      --my: 45%;
+
+      /* burst direction bias (BIG + obvious) */
+      --bx: 0px;
+      --by: 0px;
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      overflow:hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial;
+      background:
+        radial-gradient(900px 700px at 15% 15%, rgba(255,111,182,.40), transparent 60%),
+        radial-gradient(900px 700px at 85% 20%, rgba(126,231,255,.45), transparent 60%),
+        radial-gradient(900px 700px at 55% 90%, rgba(255,211,110,.55), transparent 60%),
+        linear-gradient(135deg, rgba(255,245,252,1), rgba(240,250,255,1) 45%, rgba(255,253,238,1));
+    }
+
+    body::before{
+      content:"";
+      position:fixed; inset:-20%;
+      background:
+        radial-gradient(600px 420px at 35% 35%, rgba(167,139,255,.32), transparent 62%),
+        radial-gradient(620px 460px at 70% 45%, rgba(255,111,182,.26), transparent 62%),
+        radial-gradient(620px 460px at 55% 75%, rgba(126,231,255,.28), transparent 62%);
+      filter: blur(18px);
+      animation: drift 10s ease-in-out infinite;
+      pointer-events:none;
+      opacity:.9;
+    }
+    @keyframes drift{
+      0%{ transform: translate(-1.2%, -1.0%) scale(1.02); }
+      50%{ transform: translate( 1.2%,  1.0%) scale(1.03); }
+      100%{ transform: translate(-1.2%, -1.0%) scale(1.02); }
+    }
+
+    .wrap{ height:100%; display:grid; place-items:center; padding:22px; }
+
+    .stage{
+      width:min(940px, 92vw);
+      aspect-ratio: 16/9;
+      border-radius: 26px;
+      position:relative;
+      overflow:hidden;
+
+      background: linear-gradient(135deg, var(--card), var(--card2));
+      border: 1px solid var(--border);
+      box-shadow:
+        0 24px 80px rgba(0,0,0,.08),
+        0 14px 40px var(--shadow),
+        inset 0 0 0 1px rgba(255,255,255,.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+
+      transform-style: preserve-3d;
+      transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+      transition: transform 140ms ease;
+      will-change: transform;
+      touch-action: none;
+    }
+
+    .shine{
+      position:absolute; inset:-2px;
+      background:
+        radial-gradient(560px 380px at var(--mx) var(--my),
+          rgba(255,255,255,.62),
+          rgba(255,255,255,.18) 38%,
+          rgba(255,255,255,0) 64%),
+        radial-gradient(900px 700px at calc(var(--mx) + 10%) calc(var(--my) + 12%),
+          rgba(255,211,110,.22),
+          rgba(255,211,110,0) 62%);
+      mix-blend-mode: screen;
+      opacity:.42;
+      pointer-events:none;
+      transform: translateZ(30px);
+    }
+
+    .stage::after{
+      content:"";
+      position:absolute; inset:0;
+      background:
+        radial-gradient(120% 120% at 30% 15%, rgba(255,255,255,.55), rgba(255,255,255,0) 55%),
+        radial-gradient(120% 120% at 80% 90%, rgba(255,255,255,.25), rgba(255,255,255,0) 58%);
+      pointer-events:none;
+      opacity:.55;
+    }
+
+    .flash{
+      position:absolute; inset:-10%;
+      background: radial-gradient(760px 540px at 50% 50%, rgba(255,255,255,.60), rgba(255,255,255,0) 60%);
+      opacity:0;
+      pointer-events:none;
+      transform: translateZ(40px);
+    }
+    .stage.boom .flash{ animation: flash 420ms ease forwards; }
+    @keyframes flash{
+      0%{ opacity:0; transform: translateZ(40px) scale(.98); }
+      20%{ opacity:.58; }
+      100%{ opacity:0; transform: translateZ(40px) scale(1.05); }
+    }
+
+    svg{
+      position:absolute; inset:0;
+      width:100%; height:100%;
+      display:block;
+      transform: translateZ(20px);
+    }
+
+    /* ===== timeline ===== */
+    .arrowWrap { animation: shootDiag var(--dur) var(--ease) infinite; }
+    .trail     { animation: trail var(--dur) var(--ease) infinite; opacity:0; }
+    .heartPulse{ animation: heartPulse var(--dur) var(--ease) infinite; transform-box: fill-box; transform-origin: 50% 56%; }
+    .ring      { animation: ring var(--dur) var(--ease) infinite; transform-box: fill-box; transform-origin: 50% 56%; opacity:0; }
+
+    /* arrow glint sweep (more obvious) */
+    .glint { animation: glint var(--dur) var(--ease) infinite; opacity:0; }
+    @keyframes glint{
+      0%, 18% { opacity:0; transform: translateX(-260px); }
+      30%     { opacity:.30; }
+      52%     { opacity:0; transform: translateX(320px); }
+      100%    { opacity:0; transform: translateX(320px); }
+    }
+
+    /* particles */
+    .p{ animation: dust var(--dur) var(--ease) infinite; opacity:0; }
+    .p.spark{ filter: drop-shadow(0 0 12px rgba(255,211,110,.30)); }
+    .p.dust { filter: drop-shadow(0 0 12px rgba(255,255,255,.18)); }
+
+    /* bokeh */
+    .b{ animation: float 8.5s ease-in-out infinite; opacity:.55; }
+    .b.b2{ animation-duration: 10.5s; animation-delay: -2s; opacity:.48; }
+    .b.b3{ animation-duration: 12.5s; animation-delay: -5s; opacity:.40; }
+    @keyframes float{
+      0%{ transform: translate(0, 0); }
+      50%{ transform: translate(0, -14px); }
+      100%{ transform: translate(0, 0); }
+    }
+
+    @keyframes shootDiag{
+      0%   { transform: translate(-560px, 220px); opacity:0; filter: blur(.7px); }
+      10%  { opacity:1; filter: blur(.2px); }
+      45%  { transform: translate(0px, 0px); opacity:1; }
+      73%  { transform: translate(520px, -205px); opacity:1; }
+      100% { transform: translate(640px, -255px); opacity:0; }
+    }
+    @keyframes trail{
+      0%, 14%  { opacity:0; }
+      28%      { opacity:.55; }
+      55%      { opacity:.18; }
+      76%      { opacity:.10; }
+      100%     { opacity:0; }
+    }
+    @keyframes heartPulse{
+      0%, 34% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(0,0,0,0)); }
+      45%     { transform: scale(1.06); filter: drop-shadow(0 0 28px rgba(255,111,182,.22)); }
+      58%     { transform: scale(1); }
+      100%    { transform: scale(1); }
+    }
+    @keyframes ring{
+      0%, 38% { opacity:0; transform: scale(.70); }
+      45%     { opacity:1; transform: scale(.98); }
+      62%     { opacity:0; transform: scale(1.20); }
+      100%    { opacity:0; transform: scale(1.20); }
+    }
+
+    /* IMPORTANT: make bias obvious (bx/by added at the end) */
+    @keyframes dust{
+      0%, 39% { opacity:0; transform: translate(0,0) rotate(0deg) scale(.90); }
+      45%     { opacity:1; transform: translate(0,0) rotate(0deg) scale(1); }
+      62%     { opacity:0; transform:
+                  translate(calc(var(--dx) + var(--bx)), calc(var(--dy) + var(--by)))
+                  rotate(var(--rot)) scale(var(--sc)); }
+      100%    { opacity:0; transform:
+                  translate(calc(var(--dx) + var(--bx)), calc(var(--dy) + var(--by)))
+                  rotate(var(--rot)) scale(var(--sc)); }
+    }
+
+    /* tap replay */
+    .stage.replay svg .arrowWrap,
+    .stage.replay svg .trail,
+    .stage.replay svg .heartPulse,
+    .stage.replay svg .ring,
+    .stage.replay svg .p,
+    .stage.replay svg .glint{
+      animation: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      .arrowWrap,.trail,.heartPulse,.ring,.p,.b,.glint{ animation:none !important; opacity:1; }
+      .stage{ transform:none !important; }
+      .shine{ display:none; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="stage" id="stage">
+      <div class="shine"></div>
+      <div class="flash"></div>
+
+      <svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-label="Arrow through heart">
+        <defs>
+          <!-- heart -->
+          <linearGradient id="gHeartFill" x1="640" y1="280" x2="1040" y2="720" gradientUnits="userSpaceOnUse">
+            <stop stop-color="rgba(255,111,182,.62)"/>
+            <stop offset=".55" stop-color="rgba(167,139,255,.45)"/>
+            <stop offset="1" stop-color="rgba(126,231,255,.38)"/>
+          </linearGradient>
+          <linearGradient id="gHeartStroke" x1="650" y1="250" x2="980" y2="710" gradientUnits="userSpaceOnUse">
+            <stop stop-color="rgba(255,111,182,1)"/>
+            <stop offset="0.55" stop-color="rgba(167,139,255,1)"/>
+            <stop offset="1" stop-color="rgba(126,231,255,1)"/>
+          </linearGradient>
+          <radialGradient id="gSpec" cx="33%" cy="28%" r="70%">
+            <stop offset="0" stop-color="rgba(255,255,255,.55)"/>
+            <stop offset=".28" stop-color="rgba(255,255,255,.18)"/>
+            <stop offset="1" stop-color="rgba(255,255,255,0)"/>
+          </radialGradient>
+
+          <!-- premium metal arrow -->
+          <linearGradient id="gMetal" x1="220" y1="0" x2="1400" y2="0" gradientUnits="userSpaceOnUse">
+            <stop stop-color="rgba(200,203,212,.60)"/>
+            <stop offset=".20" stop-color="rgba(255,255,255,.96)"/>
+            <stop offset=".55" stop-color="rgba(210,213,220,.74)"/>
+            <stop offset=".82" stop-color="rgba(255,255,255,.98)"/>
+            <stop offset="1" stop-color="rgba(185,188,198,.62)"/>
+          </linearGradient>
+          <linearGradient id="gHead" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="rgba(255,255,255,.98)"/>
+            <stop offset=".55" stop-color="rgba(210,213,220,.78)"/>
+            <stop offset="1" stop-color="rgba(255,255,255,.96)"/>
+          </linearGradient>
+
+          <filter id="heartGlow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="8" result="b"/>
+            <feColorMatrix in="b" type="matrix"
+              values="1 0 0 0 0
+                      0 1 0 0 0
+                      0 0 1 0 0
+                      0 0 0 .38 0"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+
+          <filter id="arrowGlow" x="-40%" y="-240%" width="180%" height="480%">
+            <feGaussianBlur stdDeviation="9" result="b"/>
+            <feColorMatrix in="b" type="matrix"
+              values="1 0 0 0 0
+                      0 1 0 0 0
+                      0 0 1 0 0
+                      0 0 0 .28 0"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+
+          <filter id="ringGlow" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="10" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+
+          <!-- spark symbol (compat: href + xlink:href) -->
+          <symbol id="sparkShard" viewBox="0 0 20 20">
+            <path d="M10 1 L13 8 L19 10 L13 12 L10 19 L7 12 L1 10 L7 8 Z"
+                  fill="rgba(255,255,255,.95)"/>
+          </symbol>
+        </defs>
+
+        <!-- bokeh -->
+        <g>
+          <circle class="b"  cx="260"  cy="220" r="120" fill="rgba(255,111,182,.16)"/>
+          <circle class="b b2" cx="1380" cy="260" r="150" fill="rgba(126,231,255,.18)"/>
+          <circle class="b b3" cx="860"  cy="780" r="180" fill="rgba(255,211,110,.20)"/>
+          <circle class="b b2" cx="520"  cy="720" r="90"  fill="rgba(167,139,255,.12)"/>
+          <circle class="b b3" cx="1200" cy="650" r="80"  fill="rgba(255,111,182,.10)"/>
+        </g>
+
+        <ellipse cx="800" cy="505" rx="290" ry="230" fill="rgba(255,255,255,.22)"/>
+        <ellipse cx="800" cy="520" rx="230" ry="185" fill="rgba(255,111,182,.16)"/>
+
+        <!-- HEART -->
+        <g filter="url(#heartGlow)" class="heartPulse">
+          <path d="M800 720
+                   C645 610 560 520 560 420
+                   C560 335 624 280 705 280
+                   C770 280 820 322 842 370
+                   C864 322 914 280 979 280
+                   C1060 280 1124 335 1124 420
+                   C1124 520 1039 610 800 720Z"
+                fill="url(#gHeartFill)"/>
+          <path d="M800 720
+                   C645 610 560 520 560 420
+                   C560 335 624 280 705 280
+                   C770 280 820 322 842 370
+                   C864 322 914 280 979 280
+                   C1060 280 1124 335 1124 420
+                   C1124 520 1039 610 800 720Z"
+                fill="url(#gSpec)" opacity=".55"/>
+        </g>
+
+        <!-- trail -->
+        <g class="trail">
+          <path d="M250 668 L1350 312" stroke="rgba(255,255,255,.40)" stroke-width="10" stroke-linecap="round"/>
+          <path d="M250 668 L1350 312" stroke="rgba(255,211,110,.16)" stroke-width="22" stroke-linecap="round"/>
+        </g>
+
+        <!-- premium arrow -->
+        <g class="arrowWrap" filter="url(#arrowGlow)">
+          <g transform="rotate(-18 800 490)">
+            <!-- shaft -->
+            <rect x="240" y="486" width="1040" height="9.2" rx="4.6" fill="url(#gMetal)" opacity=".98"/>
+            <!-- gold edge -->
+            <rect x="240" y="485.3" width="1040" height="1.8" rx="0.9" fill="rgba(255,211,110,.24)"/>
+            <!-- groove -->
+            <rect x="270" y="489.6" width="980" height="1.2" rx="0.6" fill="rgba(0,0,0,.14)" opacity=".30"/>
+            <!-- spec stripe -->
+            <rect x="260" y="487.4" width="1000" height="2.0" rx="1.0" fill="rgba(255,255,255,.22)" opacity=".62"/>
+
+            <!-- fletching -->
+            <path d="M250 490 C220 470, 202 468, 182 472 C200 488, 200 492, 182 508 C202 512, 220 510, 250 490Z"
+                  fill="rgba(255,255,255,.84)" opacity=".85"/>
+            <path d="M236 490 C214 476, 200 474, 188 476 C200 488, 200 492, 188 504 C200 506, 214 504, 236 490Z"
+                  fill="rgba(210,213,220,.88)" opacity=".72"/>
+
+            <!-- head -->
+            <path d="M1388 490 L1340 464 L1358 490 L1340 516 Z" fill="url(#gHead)" opacity=".99"/>
+            <path d="M1340 464 L1358 490 L1340 516" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="1.2" opacity=".34"/>
+            <path d="M1280 490 L1348 490" stroke="rgba(255,255,255,.44)" stroke-width="4.9" stroke-linecap="round"/>
+
+            <!-- glint sweep -->
+            <g class="glint">
+              <path d="M320 487.8 H540" stroke="rgba(255,255,255,.62)" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M320 487.8 H540" stroke="rgba(255,211,110,.24)" stroke-width="6.6" stroke-linecap="round" opacity=".55"/>
+            </g>
+          </g>
+        </g>
+
+        <!-- heart outline -->
+        <g filter="url(#heartGlow)" class="heartPulse">
+          <path d="M800 720
+                   C645 610 560 520 560 420
+                   C560 335 624 280 705 280
+                   C770 280 820 322 842 370
+                   C864 322 914 280 979 280
+                   C1060 280 1124 335 1124 420
+                   C1124 520 1039 610 800 720Z"
+                fill="none" stroke="url(#gHeartStroke)" stroke-width="11" stroke-linejoin="round" opacity="0.98"/>
+          <path d="M800 690
+                   C668 600 592 520 592 428
+                   C592 360 642 318 705 318
+                   C766 318 812 366 834 418
+                   C856 366 902 318 963 318
+                   C1026 318 1076 360 1076 428
+                   C1076 520 1000 600 800 690Z"
+                fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.7" stroke-linejoin="round" opacity=".86"/>
+        </g>
+
+        <!-- ring -->
+        <g class="ring" filter="url(#ringGlow)">
+          <circle cx="800" cy="490" r="78" fill="none" stroke="rgba(255,255,255,.36)" stroke-width="2"/>
+          <circle cx="800" cy="490" r="78" fill="none" stroke="rgba(255,211,110,.18)" stroke-width="9"/>
+        </g>
+
+        <!-- shatter (OBVIOUS direction bias) -->
+        <use class="p spark" href="#sparkShard" xlink:href="#sparkShard" x="792" y="482" width="16" height="16" style="--dx:-160px;--dy:-110px;--rot:-150deg;--sc:1.35"/>
+        <use class="p spark" href="#sparkShard" xlink:href="#sparkShard" x="792" y="482" width="14" height="14" style="--dx:185px;--dy:-100px;--rot:120deg;--sc:1.28"/>
+        <use class="p spark" href="#sparkShard" xlink:href="#sparkShard" x="792" y="482" width="12" height="12" style="--dx:-135px;--dy:130px;--rot:40deg;--sc:1.18"/>
+        <use class="p spark" href="#sparkShard" xlink:href="#sparkShard" x="792" y="482" width="10" height="10" style="--dx:145px;--dy:140px;--rot:-70deg;--sc:1.14"/>
+        <use class="p spark" href="#sparkShard" xlink:href="#sparkShard" x="792" y="482" width="9"  height="9"  style="--dx:240px;--dy:22px;--rot:150deg;--sc:1.08"/>
+        <use class="p spark" href="#sparkShard" xlink:href="#sparkShard" x="792" y="482" width="8"  height="8"  style="--dx:-220px;--dy:16px;--rot:-10deg;--sc:1.06"/>
+        <use class="p spark" href="#sparkShard" xlink:href="#sparkShard" x="792" y="482" width="8"  height="8"  style="--dx:62px;--dy:-190px;--rot:220deg;--sc:1.02"/>
+        <use class="p spark" href="#sparkShard" xlink:href="#sparkShard" x="792" y="482" width="7"  height="7"  style="--dx:-58px;--dy:-170px;--rot:-210deg;--sc:1.02"/>
+
+        <circle class="p dust" cx="800" cy="490" r="3.2" style="--dx:-110px;--dy:-40px;--rot:0deg;--sc:1.0" fill="rgba(255,255,255,.42)"/>
+        <circle class="p dust" cx="800" cy="490" r="2.8" style="--dx:120px;--dy:-26px;--rot:0deg;--sc:1.0" fill="rgba(255,255,255,.28)"/>
+        <circle class="p dust" cx="800" cy="490" r="2.6" style="--dx:-30px;--dy:-130px;--rot:0deg;--sc:1.0" fill="rgba(255,255,255,.22)"/>
+        <circle class="p dust" cx="800" cy="490" r="2.3" style="--dx:40px;--dy:-150px;--rot:0deg;--sc:1.0" fill="rgba(255,255,255,.20)"/>
+        <circle class="p dust" cx="800" cy="490" r="2.4" style="--dx:-170px;--dy:85px;--rot:0deg;--sc:1.0" fill="rgba(255,255,255,.18)"/>
+        <circle class="p dust" cx="800" cy="490" r="2.2" style="--dx:185px;--dy:78px;--rot:0deg;--sc:1.0" fill="rgba(255,211,110,.20)"/>
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('stage');
+
+    let userActive = false;
+    let autoT = 0;
+
+    function clamp01(v){ return Math.max(0, Math.min(1, v)); }
+
+    function applyPointer(x01, y01){
+      userActive = true;
+
+      // tilt + shine
+      const max = 7.5;
+      const ry = (x01 - 0.5) * max;
+      const rx = -(y01 - 0.5) * max;
+
+      stage.style.setProperty('--rx', rx.toFixed(2) + 'deg');
+      stage.style.setProperty('--ry', ry.toFixed(2) + 'deg');
+      stage.style.setProperty('--mx', (x01 * 100).toFixed(1) + '%');
+      stage.style.setProperty('--my', (y01 * 100).toFixed(1) + '%');
+
+      // VERY OBVIOUS burst bias
+      let dx = (x01 - 0.5), dy = (y01 - 0.5);
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+
+      // amplitude grows as you move away from center
+      const dist = Math.min(1, Math.hypot(x01 - 0.5, y01 - 0.5) / 0.55);
+      const amp = 140 + dist * 120; // px (big + visible)
+
+      stage.style.setProperty('--bx', (dx * amp).toFixed(1) + 'px');
+      stage.style.setProperty('--by', (dy * amp).toFixed(1) + 'px');
+    }
+
+    function fromEvent(e){
+      const r = stage.getBoundingClientRect();
+      const x = clamp01((e.clientX - r.left) / r.width);
+      const y = clamp01((e.clientY - r.top) / r.height);
+      applyPointer(x, y);
+    }
+
+    // mouse / pointer
+    stage.addEventListener('pointermove', fromEvent, {passive:true});
+
+    // touch move (some browsers)
+    stage.addEventListener('touchmove', (e)=>{
+      if(!e.touches || !e.touches[0]) return;
+      const t = e.touches[0];
+      fromEvent({ clientX: t.clientX, clientY: t.clientY });
+    }, {passive:true});
+
+    stage.addEventListener('pointerleave', ()=>{
+      stage.style.setProperty('--rx', '0deg');
+      stage.style.setProperty('--ry', '0deg');
+      stage.style.setProperty('--mx', '50%');
+      stage.style.setProperty('--my', '45%');
+      stage.style.setProperty('--bx', '0px');
+      stage.style.setProperty('--by', '0px');
+      userActive = false;
+    });
+
+    // tap/click: flash + restart one cycle
+    stage.addEventListener('pointerdown', ()=>{
+      userActive = true;
+      stage.classList.remove('boom','replay');
+      void stage.offsetWidth;
+      stage.classList.add('boom','replay');
+      requestAnimationFrame(()=> stage.classList.remove('replay'));
+      setTimeout(()=> stage.classList.remove('boom'), 450);
+    }, {passive:true});
+
+    // Auto demo direction if user doesn't move (so you can SEE it works)
+    function autoLoop(){
+      if(!userActive){
+        autoT += 0.016;
+        const x = 0.5 + Math.cos(autoT*0.65) * 0.35;
+        const y = 0.5 + Math.sin(autoT*0.85) * 0.25;
+        // don't mark as user active
+        const max = 5.5;
+        stage.style.setProperty('--rx', (-(y - 0.5)*max).toFixed(2) + 'deg');
+        stage.style.setProperty('--ry', ((x - 0.5)*max).toFixed(2) + 'deg');
+        stage.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+        stage.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+
+        let dx = (x - 0.5), dy = (y - 0.5);
+        const len = Math.hypot(dx, dy) || 1;
+        dx/=len; dy/=len;
+        const amp = 170;
+        stage.style.setProperty('--bx', (dx*amp).toFixed(1) + 'px');
+        stage.style.setProperty('--by', (dy*amp).toFixed(1) + 'px');
+      }
+      requestAnimationFrame(autoLoop);
+    }
+    requestAnimationFrame(autoLoop);
+  </script>
+</body>
+</html>
